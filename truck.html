@@ -744,14 +744,18 @@ const MATS=[
   {id:"colour_red",en:"Red colour",hi:"लाल रंग",unit:"kg",step:0.5,low:5,col:"Red"},
   {id:"colour_yellow",en:"Yellow colour",hi:"पीला रंग",unit:"kg",step:0.5,low:5,col:"Yellow"},
   {id:"colour_grey",en:"Grey colour",hi:"ग्रे रंग",unit:"kg",step:0.5,low:5,col:"Grey"},
-  {id:"colour_black",en:"Black colour",hi:"काला रंग",unit:"kg",step:0.5,low:5,col:"Black"}
+  {id:"colour_black",en:"Black colour",hi:"काला रंग",unit:"kg",step:0.5,low:5,col:"Black"},
+  // moulds: every block type in every thickness; shown in Stock only
+  ...[["zigzag","Zig-Zag","ज़िग-ज़ैग"],["cosmic","Cosmic","कॉस्मिक"],["square","Square","स्क्वायर"],["brick","Brick Paver","ब्रिक पेवर"],["kerb","Kerb Stone","कर्ब स्टोन"]]
+    .flatMap(([k,t,h])=>(k==="kerb"?KERB:THICK).map(z=>({id:`mould_${k}_${z}`,en:`${t} mould – ${z} mm`,hi:h+" साँचा",unit:"Nos",step:10,low:0,mould:t,mkey:k,sub:`${z} mm`})))
 ];
 const matById=Object.fromEntries(MATS.map(m=>[m.id,m]));
 matById.colour={id:"colour",en:"Colour (old)",unit:"kg"};
 let stock={},slog=[],samt={},fixing=null,sbusy=false,canWrite=true;
 MATS.forEach(m=>samt[m.id]=m.step===1?1:m.step);
 const qty=id=>+(stock[id]?.qty)||0, lowAt=id=>stock[id]?.low==null?matById[id].low:+stock[id].low;
-let selType="zigzag",selCol="Grey";
+let selType="zigzag",selCol="Grey",selMould="zigzag",selSize="60 mm";
+const outWord=m=>m.block?"Dispatched":m.mould?"Removed":"Used";
 function matCard(m){
     const has=!!stock[m.id],q=qty(m.id),low=has&&q<=lowAt(m.id);
     return `<div class="card mat${low?" low":""}" data-id="${m.id}">
@@ -759,7 +763,7 @@ function matCard(m){
       <div class="step"><button type="button" data-act="dec" aria-label="Less">−</button>
         <input id="s-amt-${m.id}" type="number" inputmode="decimal" min="0" step="${m.step}" value="${samt[m.id]}" aria-label="${m.en} amount">
         <button type="button" data-act="inc" aria-label="More">+</button></div>
-      <div class="acts"><button class="use" type="button" data-act="use"${canWrite?"":" disabled"}>− ${m.block?"Dispatched":"Used"}<small>${m.block?"माल गया":"इस्तेमाल हुआ"}</small></button>
+      <div class="acts"><button class="use" type="button" data-act="use"${canWrite?"":" disabled"}>− ${outWord(m)}<small>${m.block?"माल गया":m.mould?"टूटा / हटाया":"इस्तेमाल हुआ"}</small></button>
         <button class="rec" type="button" data-act="rec"${canWrite?"":" disabled"}>+ ${m.block?"Made":"Received"}<small>${m.block?"बना":"माल आया"}</small></button></div>
       ${fixing===m.id?`<div class="fix">
         <label class="f" for="s-fq-${m.id}">Actual stock (${m.unit})<input id="s-fq-${m.id}" type="number" inputmode="decimal" min="0" value="${q}"></label>
@@ -772,7 +776,12 @@ function renderStock(){
   const lows=MATS.filter(m=>stock[m.id]&&qty(m.id)<=lowAt(m.id));
   $("#s-alert").hidden=!lows.length;
   $("#s-alert").textContent=lows.length?"Running low: "+lows.slice(0,4).map(m=>`${m.en} ${fmt(qty(m.id))} ${m.unit}`).join(" · ")+(lows.length>4?` and ${lows.length-4} more`:""):"";
-  const raws=MATS.filter(m=>!m.block);
+  const raws=MATS.filter(m=>!m.block&&!m.mould);
+  const mtiles=[...new Set(MATS.filter(m=>m.mould).map(m=>m.mkey))].map(k=>{const ms=MATS.filter(m=>m.mkey===k),any=ms.some(m=>stock[m.id]),tot=ms.reduce((a,m)=>a+qty(m.id),0),low=ms.some(m=>stock[m.id]&&qty(m.id)<=lowAt(m.id));
+    return `<button type="button" class="tile${low?" low":""}" data-selm="${k}" aria-pressed="${k===selMould}">${shape(ms[0].mould)}<span class="tn">${ms[0].mould}</span><span class="tq">${any?fmt(tot):"—"}<span>Nos</span></span>
+      <span class="tc">${ms.map(m=>`<span><small>${m.sub.replace(" mm","")}:</small> ${stock[m.id]?fmt(qty(m.id)):"—"}</span>`).join("")}</span></button>`}).join("");
+  const mcur=MATS.filter(m=>m.mkey===selMould),msel=mcur.find(m=>m.sub===selSize)||mcur[0];
+  const mchips=`<div class="seg">${mcur.map(m=>`<button type="button" data-sels="${m.sub}" aria-pressed="${m===msel}">${m.sub}</button>`).join("")}</div>`;
   const types=[...new Set(MATS.filter(m=>m.block).map(m=>m.bkey))];
   const tiles=types.map(k=>{const ms=MATS.filter(m=>m.bkey===k),any=ms.some(m=>stock[m.id]),tot=ms.reduce((a,m)=>a+qty(m.id),0),low=ms.some(m=>stock[m.id]&&qty(m.id)<=lowAt(m.id));
     return `<button type="button" class="tile${low?" low":""}" data-sel="${k}" aria-pressed="${k===selType}">${shape(ms[0].block)}<span class="tn">${ms[0].en.split(" – ")[0]}</span><span class="tq">${any?fmt(tot):"—"}<span>Nos</span></span>
@@ -780,9 +789,9 @@ function renderStock(){
   const cur=MATS.filter(m=>m.bkey===selType);
   const sel=cur.find(m=>m.sub===selCol)||cur[0];
   const chips=`<div class="seg">${cur.map(m=>`<button type="button" data-selc="${m.sub}" aria-pressed="${m===sel}">${sw(m.col)}${m.sub}</button>`).join("")}</div>`;
-  $("#s-cards").innerHTML=`<h3>Paver blocks · ब्लॉक</h3><div class="bgrid">${tiles}</div>${chips}${matCard(sel)}<h3>Raw material · कच्चा माल</h3>${raws.map(matCard).join("")}`;
+  $("#s-cards").innerHTML=`<h3>Paver blocks · ब्लॉक</h3><div class="bgrid">${tiles}</div>${chips}${matCard(sel)}<h3>Raw material · कच्चा माल</h3>${raws.map(matCard).join("")}<h3>Moulds · साँचे</h3><div class="bgrid">${mtiles}</div>${mchips}${matCard(msel)}`;
 }
-function kindLabel(e){const blk=matById[e.item]?.block;return e.kind==="count"?"Corrected":e.change<0?(blk?"Dispatched":"Used"):(blk?"Made":"Received")}
+function kindLabel(e){const blk=matById[e.item]?.block;return e.kind==="count"?"Corrected":e.change<0?outWord(matById[e.item]||{}):(blk?"Made":"Received")}
 function when(t){const d=new Date(t);return d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})}
 async function renderLog(){
   const ul=$("#s-log");
@@ -822,19 +831,21 @@ async function record(id,delta,kind,newLow){
 $("#s-cards").addEventListener("click",async e=>{
   const tile=e.target.closest("[data-sel]");if(tile){selType=tile.dataset.sel;fixing=null;renderStock();return}
   const chip=e.target.closest("[data-selc]");if(chip){selCol=chip.dataset.selc;fixing=null;renderStock();return}
+  const mt=e.target.closest("[data-selm]");if(mt){selMould=mt.dataset.selm;fixing=null;renderStock();return}
+  const ms=e.target.closest("[data-sels]");if(ms){selSize=ms.dataset.sels;fixing=null;renderStock();return}
   const b=e.target.closest("button");if(!b)return;const card=b.closest(".mat"),id=card.dataset.id,m=matById[id],a=b.dataset.act;
   const inp=$("#s-amt-"+id),v=()=>{const x=parseFloat(inp.value);return isFinite(x)&&x>0?x:0};
   if(a==="inc"||a==="dec"){samt[id]=r2(Math.max(0,v()+(a==="inc"?m.step:-m.step)));inp.value=samt[id];return}
   if(a==="use"||a==="rec"){const x=v();if(!x){toast("Enter how much first.");return}const d=a==="use"?-x:x;
     const after=r2(qty(id)+d);if(after<0){toast(`Only ${fmt(qty(id))} ${m.unit} of ${m.en} in stock.`);return}
-    const what=a==="rec"?(m.block?"Made":"Received"):(m.block?"Dispatched":"Used");
-    if(!await ask(`${a==="rec"?"Add":"Remove"} ${fmt(x)} ${m.unit} ${m.en}?`,`${fmt(x)} ${m.unit} ${m.hi}${m.col&&m.block?" ("+m.col+")":""} ${a==="rec"?"जोड़ें":"घटाएँ"}?`,`${what}. Stock will be ${fmt(after)} ${m.unit}.`))return;
-    if(await record(id,d,a==="use"?"used":"received"))toast(`${a==="use"?"Used":"Received"} ${fmt(x)} ${m.unit} ${m.en}`,()=>record(id,-d,a==="use"?"received":"used"));return}
+    const what=a==="rec"?(m.block?"Made":"Received"):outWord(m);
+    if(!await ask(`${a==="rec"?"Add":"Remove"} ${fmt(x)} ${m.unit} ${m.en}?`,`${fmt(x)} ${m.unit} ${m.hi}${m.col&&m.block?" ("+m.col+")":m.mould?" ("+m.sub+")":""} ${a==="rec"?"जोड़ें":"घटाएँ"}?`,`${what}. Stock will be ${fmt(after)} ${m.unit}.`))return;
+    if(await record(id,d,a==="use"?"used":"received"))toast(`${m.mould&&a==="use"?"Removed":a==="use"?"Used":"Received"} ${fmt(x)} ${m.unit} ${m.en}`,()=>record(id,-d,a==="use"?"received":"used"));return}
   if(a==="fix"){fixing=id;renderStock();return}
   if(a==="cancel"){fixing=null;renderStock();return}
   if(a==="save"){const nq=parseFloat($("#s-fq-"+id).value),nl=parseFloat($("#s-fl-"+id).value);
     if(!(nq>=0)||!(nl>=0)){toast("Enter numbers of 0 or more.");return}
-    if(!await ask(`Set ${m.en} to ${fmt(nq)} ${m.unit}?`,`${m.hi} का स्टॉक ${fmt(nq)} ${m.unit} करें?`,`Now ${fmt(qty(id))} ${m.unit}. Alert when below ${fmt(nl)} ${m.unit}.`))return;
+    if(!await ask(`Set ${m.en} to ${fmt(nq)} ${m.unit}?`,`${m.hi}${m.mould?" ("+m.sub+")":""} का स्टॉक ${fmt(nq)} ${m.unit} करें?`,`Now ${fmt(qty(id))} ${m.unit}. Alert when below ${fmt(nl)} ${m.unit}.`))return;
     if(await record(id,r2(nq-qty(id)),"count",nl)){fixing=null;renderStock();toast(`${m.en} set to ${fmt(nq)} ${m.unit}`)}}
 });
 $("#s-cards").addEventListener("input",e=>{const x=e.target.id.match(/^s-amt-(.+)$/);if(x)samt[x[1]]=e.target.value});
@@ -1040,7 +1051,7 @@ const blobToB64=async b=>(await blobToDataURL(b)).split(",")[1];
 // what's on the truck: tap the item, its colour / size, and the quantity; no typing
 let tLoad=[],tKey="zigzag",tSub="Grey",tQty=0;
 const tGroup=m=>m.bkey||(m.id.indexOf("colour_")===0?"colour":m.id);
-const T_GROUPS=[...new Set(MATS.map(tGroup))].map(g=>({g,ms:MATS.filter(m=>tGroup(m)===g)}));
+const T_GROUPS=[...new Set(MATS.filter(m=>!m.mould).map(tGroup))].map(g=>({g,ms:MATS.filter(m=>tGroup(m)===g)}));
 const tVar=m=>m.sub||m.col||"";
 function tCur(){const grp=T_GROUPS.find(x=>x.g===tKey)||T_GROUPS[0];return {grp,sel:grp.ms.find(m=>tVar(m)===tSub)||grp.ms[0]}}
 const tLine=l=>{const m=matById[l.id];return `${m.en} ${fmt(l.qty)} ${m.unit}`};
