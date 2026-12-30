@@ -79,7 +79,7 @@ h3{font-family:var(--f-display);font-size:20px;margin:6px 0 0;font-weight:700}
 .tile .tq span{font-size:13px;color:var(--muted);font-family:var(--f-body);font-weight:500;margin-left:3px}
 .tile .tc{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
 .tile .tc .sw{width:10px;height:10px;margin-right:3px;vertical-align:-1px}
-.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .tgrid .tile{padding:8px 2px;background:var(--bg)}
 .tgrid .tile svg{width:50px;height:50px}
 .tgrid .tile .tn{font-size:13px}
@@ -400,7 +400,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 <script>
 /* Piperita invoice logic: totals, amount in words, and filling the Word template's {{TOKENS}}. */
 (function (root) {
-  const SIZES = { Square: "8\" × 8\"" }; // fixed face size by paver type
+  const SIZES = { Square: "8\" × 8\"", "Brick Paver": "8\" × 4\"" }; // fixed face size by paver type
   const SQUARE = { Red: "B03A2E", Yellow: "E0A800", Grey: "8A8D8F", Black: "2B2B2B" }; // colour square on each item line
   const STATES = [["01","Jammu & Kashmir"],["02","Himachal Pradesh"],["03","Punjab"],["04","Chandigarh"],["05","Uttarakhand"],["06","Haryana"],["07","Delhi"],["08","Rajasthan"],["09","Uttar Pradesh"],["10","Bihar"],["11","Sikkim"],["12","Arunachal Pradesh"],["13","Nagaland"],["14","Manipur"],["15","Mizoram"],["16","Tripura"],["17","Meghalaya"],["18","Assam"],["19","West Bengal"],["20","Jharkhand"],["21","Odisha"],["22","Chhattisgarh"],["23","Madhya Pradesh"],["24","Gujarat"],["26","Dadra & Nagar Haveli and Daman & Diu"],["27","Maharashtra"],["29","Karnataka"],["30","Goa"],["31","Lakshadweep"],["32","Kerala"],["33","Tamil Nadu"],["34","Puducherry"],["35","Andaman & Nicobar"],["36","Telangana"],["37","Andhra Pradesh"],["38","Ladakh"]];
   const HOME_STATE = "23";
@@ -430,7 +430,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
   function itemDescription(it){
     if(it.custom) return it.custom;
     const type=it.type||"Paver";
-    let s=(/kerb|block|stone/i.test(type)?type:type+" Paver Block")+(SIZES[type]?" "+SIZES[type]:"")+(it.thickness?" "+it.thickness+" mm":"");
+    let s=(/kerb|block|stone|paver/i.test(type)?type:type+" Paver Block")+(SIZES[type]?" "+SIZES[type]:"")+(it.thickness?" "+it.thickness+" mm":"");
     if(it.colour) s+=" – "+it.colour;
     return s;
   }
@@ -526,7 +526,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 <script>
 /* Piperita quotation logic: totals, amount in words, and filling the Word template's {{TOKENS}}. */
 (function (root) {
-  const SIZES = { Square: "8\" × 8\"" }; // fixed face size by paver type
+  const SIZES = { Square: "8\" × 8\"", "Brick Paver": "8\" × 4\"" }; // fixed face size by paver type
   const SQUARE = { Red: "B03A2E", Yellow: "E0A800", Grey: "8A8D8F", Black: "2B2B2B" }; // colour square on each item line
   const r2 = n => Math.round((+n || 0) * 100) / 100;
   const money = n => r2(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -544,7 +544,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 
   function itemName(it){
     const type=it.type||"Paver";
-    let s=/kerb|block|stone/i.test(type)?type:type+" Paver Block"; // size goes in the Size column
+    let s=/kerb|block|stone|paver/i.test(type)?type:type+" Paver Block"; // size goes in the Size column
     if(it.colour) s+=" – "+it.colour;
     if(it.grade) s+=" ("+it.grade+")";
     return s;
@@ -561,7 +561,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
   }
   function fmtDate(iso){if(!iso) return ""; const [y,m,d]=iso.split("-"); return `${d}/${m}/${y}`}
   function subject(items){
-    const types=[...new Set(items.map(it=>/kerb|block|stone/i.test(it.type||"")?it.type:(it.type||"")+" Paver Blocks"))];
+    const types=[...new Set(items.map(it=>/kerb|block|stone|paver/i.test(it.type||"")?it.type:(it.type||"")+" Paver Blocks"))];
     return types.length?types.join(", "):"Paver Blocks";
   }
   function validDays(from,to){
@@ -675,14 +675,15 @@ function tpl(k){
     if(!b64){b64=await api("getTemplate",k);try{localStorage.setItem("pc-tpl2-"+k,JSON.stringify({t:Date.now(),d:b64}))}catch(e){}}
     return b64buf(b64)})().catch(e=>{delete TPL[k];throw e});
   return TPL[k].then(b=>b.slice(0))}
-const TYPES=["Zig-Zag","Cosmic","Square","Kerb Stone"];
+const TYPES=["Zig-Zag","Cosmic","Square","Brick Paver","Kerb Stone"];
 const THICK=["60","80","100"],KERB=["75","100","150"],GRADES=["M30","M35","M40"],COLOURS=["Red","Yellow","Grey","Black"];
 const COLOUR_HEX={Red:"#B03A2E",Yellow:"#E0A800",Grey:"#8A8D8F",Black:"#2B2B2B"};
 const SHAPE_PAL={Grey:["#CDCEC9","#A7A8A3","#6F706B"],Red:["#D98A76","#B5523F","#7A3022"],Yellow:["#EFCB76","#D6A535","#94701A"],Black:["#6A6C6E","#3A3C3E","#1B1C1D"]};
 const SHAPE_PATH={
   "Zig-Zag":"M10 32 L23 22 L36 32 L49 22 L62 32 L75 22 L90 32 L90 68 L75 78 L62 68 L49 78 L36 68 L23 78 L10 68 Z",
   "Cosmic":"M40.6 6.4 L39.8 7.7 L32.5 10.5 L27.2 14.2 L26.8 25.6 L23.5 35.3 L17.0 45.5 L13.4 49.2 L7.3 53.7 L4.0 54.5 L4.0 65.9 L5.2 66.7 L7.3 73.6 L11.7 80.9 L17.4 87.0 L21.9 90.3 L24.8 91.5 L26.0 93.2 L28.0 93.2 L28.0 92.3 L30.5 89.9 L34.9 87.9 L40.6 86.2 L46.3 85.4 L55.7 85.4 L60.2 86.2 L65.5 87.9 L73.2 91.9 L74.4 91.9 L83.0 86.2 L86.6 82.6 L89.9 78.1 L93.2 71.6 L94.4 67.1 L95.6 66.3 L95.6 53.7 L93.6 53.3 L86.2 48.4 L80.5 42.3 L75.6 34.9 L72.4 27.2 L71.2 21.5 L71.2 14.2 L69.9 12.5 L64.2 9.3 L59.0 7.7 L58.1 6.4 Z",  // traced from photo of the actual block
-  "Square":"M16 16 H84 V84 H16 Z"};
+  "Square":"M16 16 H84 V84 H16 Z",
+  "Brick Paver":"M8 29 H92 V71 H8 Z"};
 function shape(type,colour){const [l,m,d]=SHAPE_PAL[colour]||SHAPE_PAL.Grey;
   if(type==="Kerb Stone")return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50 L22 36 L92 36 L78 50 Z" fill="${l}" stroke="${d}" stroke-width="2" stroke-linejoin="round"/><path d="M78 50 L92 36 L92 70 L78 84 Z" fill="${d}" stroke="${d}" stroke-width="2" stroke-linejoin="round"/><path d="M8 50 H78 V84 H8 Z" fill="${m}" stroke="${d}" stroke-width="2" stroke-linejoin="round"/></svg>`;
   const pth=SHAPE_PATH[type]||SHAPE_PATH.Square;
@@ -731,7 +732,8 @@ const MATS=[
   // finished paver blocks: every type in every colour
   ...[{key:"zigzag",type:"Zig-Zag",en:"Zig-Zag",hi:"ज़िग-ज़ैग",step:100,low:500},
       {key:"cosmic",type:"Cosmic",en:"Cosmic",hi:"कॉस्मिक",step:100,low:500},
-      {key:"square",type:"Square",en:"Square 8×8 in",hi:"स्क्वायर",step:100,low:500}]
+      {key:"square",type:"Square",en:"Square 8×8 in",hi:"स्क्वायर",step:100,low:500},
+      {key:"brick",type:"Brick Paver",en:"Brick Paver 8×4 in",hi:"ब्रिक पेवर",step:100,low:500}]
     .flatMap(t=>["Red","Yellow","Grey","Black"].map(c=>({id:`block_${t.key}_${c.toLowerCase()}`,en:`${t.en} – ${c}`,hi:t.hi,unit:"Nos",step:t.step,low:t.low,block:t.type,bkey:t.key,col:c,sub:c}))),
   // kerb stone: one colour, three sizes
   ...KERB.map(z=>({id:`block_kerb_${z}`,en:`Kerb Stone – ${z} mm`,hi:"कर्ब स्टोन",unit:"Nos",step:10,low:50,block:"Kerb Stone",bkey:"kerb",sub:`${z} mm`})),
@@ -855,7 +857,7 @@ function itemEditor(box,list,opts){
   function render(){
     box.innerHTML=list().map((it,i)=>`<div class="item" data-i="${i}">
       <div class="item-top"><b>Item ${i+1}</b>${list().length>1?`<button class="rm" type="button" data-act="rm">Remove</button>`:""}</div>
-      <div><div class="small" style="margin-bottom:6px">Type</div><div class="tgrid">${TYPES.map(t=>`<button type="button" class="tile" data-act="type" data-v="${t}" aria-pressed="${it.type===t}">${shape(t,it.colour)}<span class="tn">${t==="Square"?"Square 8×8\"":t}</span></button>`).join("")}</div></div>
+      <div><div class="small" style="margin-bottom:6px">Type</div><div class="tgrid">${TYPES.map(t=>`<button type="button" class="tile" data-act="type" data-v="${t}" aria-pressed="${it.type===t}">${shape(t,it.colour)}<span class="tn">${t==="Square"?"Square 8×8\"":t==="Brick Paver"?"Brick 8×4\"":t}</span></button>`).join("")}</div></div>
       ${it.type==="Kerb Stone"?"":`<div class="seg" role="group" aria-label="Colour">${COLOURS.map(c=>`<button type="button" data-act="col" data-v="${c}" aria-pressed="${it.colour===c}">${sw(c)}${c}</button>`).join("")}</div>`}
       <div class="seg" role="group" aria-label="${it.type==="Kerb Stone"?"Size":"Thickness"}">${(it.type==="Kerb Stone"?KERB:THICK).map(t=>`<button type="button" data-act="th" data-v="${t}" aria-pressed="${it.thickness===t}">${t} mm</button>`).join("")}</div>
       ${opts.grade?`<div class="seg">${GRADES.map(t=>`<button type="button" data-act="gr" data-v="${t}" aria-pressed="${it.grade===t}">${t}</button>`).join("")}</div>`:""}
@@ -960,7 +962,7 @@ $("#b-recs").addEventListener("click",async e=>{const b=e.target.closest("button
 /* ---------- QUOTATION ---------- */
 let qItems=[],quotes=[],clients={},qExample=false,qBusy=false,qNumTouched=false,basis="Ex-works Ujjain",unload="By customer";
 const qBlankItem=()=>({type:"Zig-Zag",thickness:"60",colour:"Grey",grade:"M30",qty:"",unit:"Sq.ft",rate:""});
-const renderQ=itemEditor($("#q-items"),()=>qItems,{prefix:"q",grade:true,addBtn:$("#q-add"),blank:qBlankItem,label:it=>Q.itemName(it)+(it.type==="Square"?" · 8\" × 8\"":"")+(it.thickness?" · "+it.thickness+" mm":""),onChange:()=>qUpdate()});
+const renderQ=itemEditor($("#q-items"),()=>qItems,{prefix:"q",grade:true,addBtn:$("#q-add"),blank:qBlankItem,label:it=>Q.itemName(it)+(it.type==="Square"?" · 8\" × 8\"":it.type==="Brick Paver"?" · 8\" × 4\"":"")+(it.thickness?" · "+it.thickness+" mm":""),onChange:()=>qUpdate()});
 function segOne(id,get,set){const box=$(id);const paint=()=>box.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===get()));box.addEventListener("click",e=>{const b=e.target.closest("button");if(b){set(b.dataset.v);paint()}});return paint}
 const paintBasis=segOne("#q-basis",()=>basis,v=>basis=v),paintUnload=segOne("#q-unload",()=>unload,v=>unload=v);
 ["q-disc","q-freight","q-loading","q-gst"].forEach(id=>$("#"+id).addEventListener("input",()=>qUpdate()));
@@ -1045,7 +1047,7 @@ const tLine=l=>{const m=matById[l.id];return `${m.en} ${fmt(l.qty)} ${m.unit}`};
 function renderLoad(){
   const {grp,sel}=tCur(),qs=[1,5,10,50].map(k=>r2(sel.step*k));
   $("#t-load").innerHTML=`<h3>What's on the truck? · ट्रक में क्या है?</h3>
-    <div class="tgrid">${T_GROUPS.filter(x=>x.ms[0].block).map(x=>`<button type="button" class="tile" data-tk="${x.g}" aria-pressed="${x===grp}">${shape(x.ms[0].block,x===grp&&sel.col?sel.col:"Grey")}<span class="tn">${x.ms[0].en.split(" – ")[0].replace(" 8×8 in","")}</span></button>`).join("")}</div>
+    <div class="tgrid">${T_GROUPS.filter(x=>x.ms[0].block).map(x=>`<button type="button" class="tile" data-tk="${x.g}" aria-pressed="${x===grp}">${shape(x.ms[0].block,x===grp&&sel.col?sel.col:"Grey")}<span class="tn">${x.ms[0].en.split(" – ")[0].replace(/ 8×[48] in/,"")}</span></button>`).join("")}</div>
     <div class="seg raw">${T_GROUPS.filter(x=>!x.ms[0].block).map(x=>`<button type="button" data-tk="${x.g}" aria-pressed="${x===grp}">${x.g==="colour"?"Colour":x.ms[0].en}</button>`).join("")}</div>
     ${grp.ms.length>1?`<div class="seg">${grp.ms.map(m=>`<button type="button" data-ts="${tVar(m)}" aria-pressed="${m===sel}">${sw(m.col)}${tVar(m)}</button>`).join("")}</div>`:""}
     <div class="tqty"><button type="button" data-tq="-" aria-label="Less">−</button><label class="tqin" for="t-qty"><input id="t-qty" type="number" inputmode="decimal" min="0" step="any" value="${tQty||""}" placeholder="0" aria-label="Quantity in ${sel.unit}"><span>${sel.unit}</span></label><button type="button" data-tq="0">Clear</button></div>
